@@ -1,25 +1,50 @@
 {
   "expo": {
-    "name": "symptym-app",
-    "slug": "symptym-app",
+    "name": "Symptym",
+    "slug": "symptym",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.symptym.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0E7C7B",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.symptym.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Symptym listens so you can describe how you feel.",
+          "speechRecognitionPermission": "Symptym turns your voice into text for your doctor."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Your doctor sees you on video calls.",
+          "microphonePermission": "Your doctor hears you on video calls."
+        }
+      ],
+      "expo-notifications",
+      "expo-document-picker"
+    ],
+    "scheme": "symptym",
+    "experiments": {
+      "typedRoutes": false
     }
   }
 }
