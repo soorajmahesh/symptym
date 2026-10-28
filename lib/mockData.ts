@@ -1,9 +1,14 @@
 import type { Doctor, LabReport, Profile, Wearable } from './types';
 
 export const defaultProfile: Profile = {
-  name: 'Alex',
-  age: 29,
-  sex: 'other',
+  onboarded: false,
+  firstName: '',
+  lastName: '',
+  phone: '',
+  age: 28,
+  gender: '',
+  heightCm: 170,
+  weightKg: 64,
   conditions: ['Mild asthma'],
   allergies: ['Penicillin'],
   currentMedications: ['Albuterol inhaler (as needed)'],

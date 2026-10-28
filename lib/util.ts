@@ -20,3 +20,17 @@ export const money = (n: number) => `$${n.toFixed(2)}`;
 
 export const initials = (name: string) =>
   name.replace(/^Dr\.\s*/, '').split(' ').map(p => p[0]).join('').slice(0, 2);
+
+export const fullName = (p: { firstName: string; lastName: string }) => [p.firstName, p.lastName].filter(s => s.trim()).join(' ');
+
+export function greeting(d = new Date()) {
+  const h = d.getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+export function formatPhone(digits: string) {
+  const d = digits.slice(0, 10);
+  if (d.length <= 3) return d.length ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}

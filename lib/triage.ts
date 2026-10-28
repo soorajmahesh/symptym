@@ -19,7 +19,7 @@ export interface TurnResult {
 }
 
 export function greetingFor(profile: Profile) {
-  return `Hi ${profile.name}, I'm Symptym. Tell me what's going on. How are you feeling today?`;
+  return `Hi ${profile.firstName || 'there'}, I'm Symptym. Tell me what's going on. How are you feeling today?`;
 }
 
 export async function nextTurn(ctx: TriageContext): Promise<TurnResult> {
@@ -171,7 +171,7 @@ function buildLocalReport(ctx: TriageContext, answers: string[], cat: Category):
 function historyNotes(ctx: TriageContext, tried?: string) {
   const { profile, wearable, labs } = ctx;
   const notes = [
-    `${profile.age}y, ${profile.sex}`,
+    `${profile.age}y${profile.gender ? `, ${profile.gender}` : ''}, ${profile.heightCm} cm, ${profile.weightKg} kg`,
     ...profile.conditions.map(c => `Condition: ${c}`),
     ...profile.allergies.map(a => `Allergy: ${a}`),
     ...profile.currentMedications.map(m => `Takes: ${m}`),

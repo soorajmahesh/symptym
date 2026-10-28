@@ -34,7 +34,13 @@ function useStoreValue() {
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
-      .then(raw => raw && setState({ ...initialState, ...JSON.parse(raw) }))
+      .then(raw => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        // Profiles saved before onboarding existed lack the new fields; start them over.
+        if (saved.profile && !('onboarded' in saved.profile)) saved.profile = initialState.profile;
+        setState({ ...initialState, ...saved });
+      })
       .catch(() => {})
       .finally(() => {
         hydratedRef.current = true;

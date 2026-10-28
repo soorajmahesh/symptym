@@ -1,9 +1,14 @@
 export type Urgency = 'self_care' | 'routine' | 'urgent' | 'emergency';
 
 export interface Profile {
-  name: string;
+  onboarded: boolean;
+  firstName: string;
+  lastName: string;
+  phone: string;
   age: number;
-  sex: 'female' | 'male' | 'other';
+  gender: string; // 'Female' | 'Male' | 'Non-binary' | 'Prefer not to say'
+  heightCm: number;
+  weightKg: number;
   conditions: string[];
   allergies: string[];
   currentMedications: string[];

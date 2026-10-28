@@ -1,10 +1,11 @@
-import { MaterialIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Button, Card, Empty, SectionTitle, styles as ui } from '../../components/ui';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Card, Entrance, Field, InfoNote, PrimaryButton, Screen, ScreenHeader, SectionLabel } from '../../components/ds';
+import { EmptyState } from '../../components/EmptyState';
+import { Icon } from '../../components/Icon';
 import { useStore } from '../../lib/store';
-import { colors } from '../../lib/theme';
+import { colors, font } from '../../lib/theme';
 import type { Order } from '../../lib/types';
 import { money, uid } from '../../lib/util';
 
@@ -16,7 +17,14 @@ export default function Pharmacy() {
   const rx = state.prescriptions.find(p => p.id === rxId);
   const [address, setAddress] = useState(state.profile.address);
   const [autoRefill, setAuto] = useState(state.autoRefill[rxId ?? ''] ?? false);
-  if (!rx) return <Empty icon="medication" text="Prescription not found." />;
+  if (!rx) {
+    return (
+      <Screen>
+        <ScreenHeader back title="Order medicines" />
+        <EmptyState icon="pill" title="Prescription not found" body="It may have been cleared from this device." />
+      </Screen>
+    );
+  }
 
   const subtotal = rx.items.reduce((sum, i) => sum + i.price, 0);
   const total = subtotal + DELIVERY_FEE;
@@ -37,51 +45,74 @@ export default function Pharmacy() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
-      <Card style={s.eta}>
-        <MaterialIcons name="bolt" size={22} color={colors.primary} />
-        <Text style={[ui.body, { flex: 1 }]}>Partner pharmacy nearby. Arrives in about <Text style={{ fontWeight: '800' }}>2–3 hours</Text>.</Text>
-      </Card>
+    <Screen>
+      <Entrance index={0}>
+        <ScreenHeader back title="Order medicines" subtitle={`Prescribed by ${rx.doctorName}`} />
+      </Entrance>
+      <Entrance index={1}>
+        <InfoNote icon="truck">Partner pharmacy nearby. Arrives in about 2–3 hours.</InfoNote>
+      </Entrance>
 
-      <SectionTitle>From {rx.doctorName}</SectionTitle>
-      <Card style={{ gap: 14 }}>
-        {rx.items.map(i => (
-          <View key={i.id} style={s.line}>
-            <View style={{ flex: 1 }}>
-              <Text style={[ui.body, { fontWeight: '700' }]}>{i.name} {i.dose}</Text>
-              <Text style={ui.muted}>{i.times.length}× daily · {i.durationDays} days</Text>
+      <Entrance index={2}>
+        <SectionLabel>Your order</SectionLabel>
+        <Card style={{ gap: 16 }}>
+          {rx.items.map(i => (
+            <View key={i.id} style={s.row}>
+              <View style={s.tile}>
+                <Icon name="pill" size={20} color={colors.navy700} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={font(15, 700, colors.navy900)}>
+                  {i.name} {i.dose}
+                </Text>
+                <Text style={font(13, 400, colors.slate600)}>
+                  {i.times.length}× daily · {i.durationDays} days
+                </Text>
+              </View>
+              <Text style={font(15, 600, colors.ink)}>{money(i.price)}</Text>
             </View>
-            <Text style={ui.body}>{money(i.price)}</Text>
+          ))}
+          <View style={s.divider} />
+          <Line label="Subtotal" value={money(subtotal)} />
+          <Line label="Delivery" value={money(DELIVERY_FEE)} />
+          <Line label="Total" value={money(total)} strong />
+        </Card>
+      </Entrance>
+
+      <Entrance index={3}>
+        <SectionLabel>Deliver to</SectionLabel>
+        <Field value={address} onChangeText={setAddress} placeholder="Delivery address" />
+      </Entrance>
+
+      <Entrance index={4}>
+        <Card soft style={[s.row, { marginTop: 16 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={font(15, 700, colors.navy900)}>Auto-refill</Text>
+            <Text style={font(13, 400, colors.slate600)}>Reorder before you run out, automatically.</Text>
           </View>
-        ))}
-        <View style={s.divider} />
-        <View style={s.line}><Text style={ui.muted}>Subtotal</Text><Text style={ui.body}>{money(subtotal)}</Text></View>
-        <View style={s.line}><Text style={ui.muted}>Delivery</Text><Text style={ui.body}>{money(DELIVERY_FEE)}</Text></View>
-        <View style={s.line}><Text style={[ui.body, { fontWeight: '800' }]}>Total</Text><Text style={[ui.body, { fontWeight: '800' }]}>{money(total)}</Text></View>
-      </Card>
+          <Switch value={autoRefill} onValueChange={setAuto} trackColor={{ true: colors.navy700 }} />
+        </Card>
+      </Entrance>
 
-      <SectionTitle>Deliver to</SectionTitle>
-      <Card>
-        <TextInput value={address} onChangeText={setAddress} style={s.input} placeholder="Delivery address" placeholderTextColor={colors.muted} />
-      </Card>
+      <Entrance index={5} style={{ marginTop: 24, gap: 12 }}>
+        <PrimaryButton label={`Place order · ${money(total)}`} onPress={submit} disabled={!address.trim()} />
+        <Text style={[font(12, 400, colors.slate600), { textAlign: 'center' }]}>Payment is in demo mode. Connect your pharmacy partner's checkout here.</Text>
+      </Entrance>
+    </Screen>
+  );
+}
 
-      <Card style={[s.line, { marginTop: 12 }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[ui.body, { fontWeight: '700' }]}>Auto-refill</Text>
-          <Text style={ui.muted}>Reorder before you run out, without thinking about it.</Text>
-        </View>
-        <Switch value={autoRefill} onValueChange={setAuto} trackColor={{ true: colors.primary }} />
-      </Card>
-
-      <Text style={[ui.muted, { marginTop: 16, textAlign: 'center' }]}>Payment: demo mode. Connect Stripe or your pharmacy partner's checkout here.</Text>
-      <Button title={`Place order · ${money(total)}`} icon="shopping-bag" onPress={submit} disabled={!address.trim()} style={{ marginTop: 12 }} />
-    </ScrollView>
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={[s.row, { justifyContent: 'space-between' }]}>
+      <Text style={font(15, strong ? 800 : 500, strong ? colors.navy900 : colors.slate600)}>{label}</Text>
+      <Text style={font(15, strong ? 800 : 600, colors.navy900)}>{value}</Text>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  eta: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.primarySoft, borderColor: colors.primarySoft },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  input: { fontSize: 16, color: colors.text, paddingVertical: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tile: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#E1EDFC', alignItems: 'center', justifyContent: 'center' },
+  divider: { height: 1, backgroundColor: colors.segmentTrack },
 });
