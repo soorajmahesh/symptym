@@ -34,3 +34,12 @@ export function formatPhone(digits: string) {
   if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 }
+
+export const GENDERS = ['Male', 'Female', 'Other', 'Prefer not to say'];
+
+/** The suggested plan as steps. Reports saved before it became a list hold one string. */
+export const planSteps = (plan: string[] | string) =>
+  Array.isArray(plan) ? plan : plan.split(/(?<=\.)\s+/).filter(Boolean);
+
+/** "6 / 10", or "Not rated" when the patient wasn't asked. */
+export const severityText = (n: number | null | undefined) => (n == null ? 'Not rated' : `${n} / 10`);

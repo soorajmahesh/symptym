@@ -42,7 +42,7 @@ export default function Measurements() {
 
   const next = () => {
     if (!valid) return;
-    updateProfile({ heightCm: Math.round(heightCm), weightKg: Math.round(weightKg * 10) / 10 });
+    updateProfile({ heightCm: Math.round(heightCm), weightKg });
     router.push('/onboarding/loading');
   };
 
@@ -53,10 +53,10 @@ export default function Measurements() {
   return (
     <OnboardingScaffold footer={<PrimaryButton label="Create my profile" onPress={next} disabled={!valid} />}>
       <Entrance index={0}>
-        <StepHeader step={5} />
+        <StepHeader step={6} />
       </Entrance>
       <Entrance index={1}>
-        <ScreenIntro title="Your height & weight" body="Used for BMI, nutrition targets and safe dosing." />
+        <ScreenIntro title="Your height & weight" body="Used for BMI and safe dosing." />
       </Entrance>
       <Entrance index={2}>
         <Segmented value={units} onChange={switchUnits} />

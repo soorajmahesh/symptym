@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications';
-import { doctors, priceFor } from './mockData';
-import type { Consult, Doctor, Order, OrderStatus, Prescription } from './types';
+import { priceFor, testDoctor } from './mockData';
+import type { Doctor, Order, OrderStatus, Prescription, TriageReport } from './types';
+
+type SuggestedMed = TriageReport['suggestedMedications'][number];
 import { uid } from './util';
 
 Notifications.setNotificationHandler({
@@ -8,7 +10,7 @@ Notifications.setNotificationHandler({
 });
 
 export function pickDoctor(specialty: string): Doctor {
-  return doctors.find(d => d.specialty === specialty) ?? doctors[0];
+  return { ...testDoctor, specialty };
 }
 
 const DOSE_TIMES: Record<number, string[]> = {
@@ -18,17 +20,13 @@ const DOSE_TIMES: Record<number, string[]> = {
   4: ['08:00', '12:00', '16:00', '20:00'],
 };
 
-/**
- * Stands in for the doctor's prescribing tool: the doctor starts from the AI's
- * suggestions and signs off. In production this comes from the doctor portal.
- */
-export function prescriptionFromConsult(consult: Consult, doctor: Doctor): Prescription | null {
-  const meds = consult.report?.suggestedMedications ?? [];
+/** The prescription a doctor signs from the medicines they chose to prescribe. */
+export function buildPrescription(consultId: string, doctorName: string, meds: SuggestedMed[]): Prescription | null {
   if (!meds.length) return null;
   return {
     id: uid('rx'),
-    consultId: consult.id,
-    doctorName: doctor.name,
+    consultId,
+    doctorName,
     createdAt: Date.now(),
     items: meds.map(m => ({
       id: uid('item'),

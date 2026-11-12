@@ -1,3 +1,5 @@
+import type { ImageSourcePropType } from 'react-native';
+
 export type Urgency = 'self_care' | 'routine' | 'urgent' | 'emergency';
 
 export interface Profile {
@@ -6,13 +8,22 @@ export interface Profile {
   lastName: string;
   phone: string;
   age: number;
-  gender: string; // 'Female' | 'Male' | 'Non-binary' | 'Prefer not to say'
+  gender: string; // 'Male' | 'Female' | 'Other' | 'Prefer not to say'
   heightCm: number;
   weightKg: number;
   conditions: string[];
   allergies: string[];
   currentMedications: string[];
   address: string;
+  insurance: Insurance | null;
+}
+
+export interface Insurance {
+  carrier: string;
+  plan: string;
+  memberId: string;
+  groupNumber: string;
+  subscriberName: string;
 }
 
 export interface Message {
@@ -34,14 +45,48 @@ export interface TriageReport {
   chiefComplaint: string;
   symptoms: string[];
   onset: string;
-  severity: number; // 1-10, patient reported
+  severity: number | null; // 0-10, patient reported; null when not asked
   relevantHistory: string[];
   redFlags: string[];
   likelyConditions: { name: string; likelihood: 'high' | 'medium' | 'low' }[];
-  suggestedPlan: string;
+  suggestedPlan: string[]; // one step per item
   suggestedMedications: SuggestedMedication[];
   specialty: string;
   urgency: Urgency;
+  patientEdited?: boolean; // the patient corrected "What you told us" after the intake
+}
+
+/**
+ * The full intake form triage fills in (server/src/intake.ts). Only the parts
+ * the app shows are typed here; the rest is kept as-is.
+ */
+export interface Intake {
+  status: 'in_progress' | 'complete' | 'emergency';
+  form: Record<string, unknown>;
+  routing: { specialty: string; reason: string; alternatives: string[]; visitType: 'video' | 'in_person' | 'either'; inPersonReason: string | null } | null;
+  doctorReport: {
+    oneLiner: string;
+    historyNarrative: string;
+    pertinentPositives: string[];
+    pertinentNegatives: string[];
+    redFlags: string[];
+    relevantBackground: string[];
+    possibleCauses: { name: string; likelihood: 'high' | 'medium' | 'low'; why: string }[];
+    suggestedQuestionsForDoctor: string[];
+    suggestedWorkup: string[];
+    suggestedPlan: string[];
+    suggestedMedications: SuggestedMedication[];
+    gaps: string[];
+    routingReason: string;
+  } | null;
+  patientSummary: {
+    whatYouToldUs: string;
+    whoYoullSee: string;
+    whyThisDoctor: string;
+    whatHappensNext: string;
+    whileYouWait: string[];
+    getHelpRightAwayIf: string[];
+  } | null;
 }
 
 export interface Doctor {
@@ -50,6 +95,12 @@ export interface Doctor {
   specialty: string;
   rating: number;
   years: number;
+  photo?: ImageSourcePropType;
+  qualifications?: string; // shown under the name, e.g. "MD · Board-certified in Family Medicine"
+  bio?: string;
+  education?: string[];
+  languages?: string[];
+  licensedIn?: string[];
 }
 
 export interface Consult {
@@ -57,6 +108,7 @@ export interface Consult {
   createdAt: number;
   messages: Message[];
   report?: TriageReport;
+  intake?: Intake;
   status: 'triage' | 'ready' | 'completed' | 'emergency';
   doctor?: Doctor;
   doctorNotes?: string;
@@ -103,13 +155,14 @@ export interface LabReport {
   highlights: { label: string; value: string; flag: 'normal' | 'high' | 'low' }[];
 }
 
+/** Latest readings from Apple Health. A field is null when the phone has no data for it. */
 export interface Wearable {
   source: string;
   syncedAt: number;
-  restingHeartRate: number;
-  heartRate: number;
-  steps: number;
-  sleepHours: number;
-  spo2: number;
-  hrv: number;
+  restingHeartRate: number | null;
+  heartRate: number | null;
+  steps: number | null;
+  sleepHours: number | null;
+  spo2: number | null;
+  hrv: number | null;
 }

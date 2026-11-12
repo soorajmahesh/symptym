@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { Entrance, Gradient, OnboardingScaffold, OutlineButton, PrimaryButton, PressScale, ScreenIntro, StepHeader } from '../../components/ds';
+import { Entrance, Gradient, OnboardingScaffold, OutlineButton, PrimaryButton, PressScale, ScreenIntro, SoftButton, StepHeader } from '../../components/ds';
 import { Icon } from '../../components/Icon';
 import { useStore } from '../../lib/store';
 import { colors, font, radii, shadows } from '../../lib/theme';
@@ -32,20 +32,23 @@ export default function Labs() {
     setFiles(x => x.map(u => (u.id === id ? { ...u, done: true } : u)));
   };
 
-  const next = () => router.push('/onboarding/measurements');
+  const next = () => router.push('/onboarding/health');
 
   return (
-    <OnboardingScaffold footer={<PrimaryButton label="Continue" onPress={next} />}>
+    <OnboardingScaffold
+      footer={
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <SoftButton label="Skip" onPress={next} />
+          </View>
+          <View style={{ flex: 2 }}>
+            <PrimaryButton label="Continue" onPress={next} />
+          </View>
+        </View>
+      }
+    >
       <Entrance index={0}>
-        <StepHeader
-          step={4}
-          suffix=" · Optional"
-          trailing={
-            <PressScale onPress={next} accessibilityLabel="Skip">
-              <Text style={font(15, 700, colors.navy700)}>Skip</Text>
-            </PressScale>
-          }
-        />
+        <StepHeader step={4} suffix=" · Optional" />
       </Entrance>
       <Entrance index={1}>
         <ScreenIntro title="Add recent lab reports" body="Blood work, scans or prescriptions help us give more accurate guidance." />
@@ -53,9 +56,8 @@ export default function Labs() {
       <Entrance index={2}>
         <UploadArea onPress={() => add()} />
       </Entrance>
-      <Entrance index={3} style={{ flexDirection: 'row', gap: 12 }}>
-        <OutlineButton label="Take photo" icon="camera" onPress={() => add(true)} style={{ flex: 1 }} />
-        <OutlineButton label="From files" icon="folder" onPress={() => add()} style={{ flex: 1 }} />
+      <Entrance index={3}>
+        <OutlineButton label="Take photo" icon="camera" onPress={() => add(true)} />
       </Entrance>
       {files.map(f => (
         <Entrance key={f.id} baseDelay={0}>

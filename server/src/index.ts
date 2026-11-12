@@ -1,7 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import express from 'express';
+import { readdirSync, readFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
 import { z } from 'zod';
+import { Final, FormOnly, Turn, toReport, type Intake } from './intake.js';
 
 const MODEL = 'claude-opus-5-5';
 // Server-side fallback: if a request is declined by a safety classifier
@@ -17,59 +20,32 @@ app.use(express.json({ limit: '25mb' }));
 // Triage
 // ---------------------------------------------------------------------------
 
-const Urgency = z.enum(['self_care', 'routine', 'urgent', 'emergency']);
+// The intake interview instructions live in their own file so they're easy to edit.
+const TRIAGE_SYSTEM = readFileSync(new URL('./prompts/triage.md', import.meta.url), 'utf8');
 
-const Report = z.object({
-  chiefComplaint: z.string(),
-  symptoms: z.array(z.string()),
-  onset: z.string(),
-  severity: z.number().describe('Patient-reported severity, 1 to 10'),
-  relevantHistory: z.array(z.string()).describe('Profile, lab, and wearable facts that matter for this complaint'),
-  redFlags: z.array(z.string()),
-  likelyConditions: z.array(z.object({ name: z.string(), likelihood: z.enum(['high', 'medium', 'low']) })),
-  suggestedPlan: z.string(),
-  suggestedMedications: z
-    .array(
-      z.object({
-        name: z.string(),
-        dose: z.string(),
-        timesPerDay: z.number(),
-        durationDays: z.number(),
-        instructions: z.string(),
-      }),
-    )
-    .describe('Draft for the doctor to approve or change. Never include anything the patient is allergic to.'),
-  specialty: z.string().describe('One of: General Practice, Internal Medicine, Dermatology, Gastroenterology, Neurology, Pulmonology, Emergency Medicine'),
-  urgency: Urgency,
-});
+// Per-complaint triage protocols (server/src/protocols/*.md), loaded in file
+// order and sent as one cached block so they cost little after the first call.
+const PROTOCOLS_DIR = new URL('./protocols/', import.meta.url);
+const TRIAGE_PROTOCOLS = readdirSync(PROTOCOLS_DIR)
+  .filter(f => f.endsWith('.md'))
+  .sort()
+  .map(f => readFileSync(new URL(f, PROTOCOLS_DIR), 'utf8').trim())
+  .join('\n\n---\n\n');
 
-const Turn = z.object({
-  reply: z.string().describe('What Symptym says next, spoken aloud. One or two short sentences.'),
-  done: z.boolean().describe('True when there is enough for a doctor, or on any emergency'),
-  urgency: Urgency,
-  report: Report.nullable().describe('Filled in only when done is true'),
-});
-
-const TRIAGE_SYSTEM = `You are Symptym, a voice-based medical intake assistant. You interview a patient before a video visit with a licensed doctor, so the doctor can start the visit already knowing the history.
-
-How you talk:
-- Your reply is read aloud by text-to-speech. Keep it to one or two short, warm, plain-language sentences. No lists, markdown, or medical jargon.
-- Ask one question at a time. Cover what a clinician needs: main complaint, onset and duration, severity 1-10, character and location, associated symptoms, what makes it better or worse, what they have tried, and anything relevant from their history.
-- Use the patient context below. Do not ask for facts you already have (allergies, conditions, current medications, recent labs, wearable trends); refer to them when relevant.
-- Aim to finish in 5 to 8 questions. When you have enough, set done to true, thank them, and say you are connecting them to a doctor.
-
-Safety:
-- If anything suggests an emergency (chest pain, trouble breathing, stroke signs, severe bleeding, loss of consciousness, seizure, severe allergic reaction, thoughts of self-harm, sudden worst-ever headache), set done to true and urgency to "emergency" right away, and tell them to call emergency services now.
-- Use "urgent" when they need a doctor today and likely an in-person exam; "routine" for a standard video visit; "self_care" only for clearly minor issues.
-- You never diagnose or prescribe. likelyConditions and suggestedMedications are a draft for the doctor, who makes the decision.`;
+// The whole intake is capped at 3 minutes. Past WRAP_UP_AT, Opus is told to
+// finish on this turn; past SESSION_LIMIT, the server finishes it regardless.
+const SESSION_LIMIT = 180;
+const WRAP_UP_AT = 150;
 
 app.post('/triage', async (req, res) => {
-  const { messages, profile, labs, wearable } = req.body as {
+  const { messages, profile, labs, wearable, elapsedSeconds = 0 } = req.body as {
     messages: { role: 'user' | 'assistant'; text: string }[];
     profile: unknown;
     labs: unknown;
     wearable: unknown;
+    elapsedSeconds?: number;
   };
+  const timeUp = elapsedSeconds >= WRAP_UP_AT;
 
   // The conversation starts with Symptym's greeting; the API needs a user turn first.
   const history: Anthropic.Beta.BetaMessageParam[] = [
@@ -77,30 +53,85 @@ app.post('/triage', async (req, res) => {
     ...messages.map(m => ({ role: m.role, content: m.text })),
   ];
 
-  try {
-    const response = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 8000,
-      betas: BETAS,
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: betaZodOutputFormat(Turn) },
-      system: [
-        { type: 'text', text: TRIAGE_SYSTEM, cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: `Patient context:\n${JSON.stringify({ profile, labs, wearable }, null, 2)}` },
-      ],
-      messages: history,
-    });
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [
+    { type: 'text', text: TRIAGE_SYSTEM },
+    {
+      type: 'text',
+      text: `# Triage protocols\n\n${TRIAGE_PROTOCOLS}`,
+      // One-hour cache: the prompt and protocols are stored once an hour, not every 5 minutes.
+      cache_control: { type: 'ephemeral', ttl: '1h' },
+    },
+    {
+      type: 'text',
+      text: `Patient context:\n${JSON.stringify({ profile, labs, wearable }, null, 2)}`,
+    },
+    {
+      type: 'text',
+      text: timeUp
+        ? 'Time is up. Finish now: set status to "complete" and give the final reply.'
+        : `Time left in the session: about ${Math.max(0, Math.round(SESSION_LIMIT - elapsedSeconds))} seconds.`,
+    },
+  ];
+  const request = (msgs: Anthropic.Beta.BetaMessageParam[]) => ({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: BETAS,
+    fallbacks: 'default' as const,
+    system,
+    messages: msgs,
+  });
+  const refused = (r: { stop_reason: string | null; parsed_output: unknown }) => r.stop_reason === 'refusal' || !r.parsed_output;
+  const handoff = {
+    reply: "I'll pass this straight to a doctor so they can help you directly.",
+    done: true,
+    urgency: 'routine',
+    report: null,
+  };
 
-    if (response.stop_reason === 'refusal' || !response.parsed_output) {
-      res.json({
-        reply: "I'll pass this straight to a doctor so they can help you directly.",
-        done: true,
-        urgency: 'routine',
-        report: null,
-      });
-      return;
+  const started = Date.now();
+  try {
+    // 1. The interview turn: only the next thing to say, so it's quick.
+    const turn = await client.beta.messages.parse({ ...request(history), output_config: { effort: 'low', format: betaZodOutputFormat(Turn) } });
+    if (refused(turn)) return void res.json(handoff);
+    const t = turn.parsed_output!;
+    if (t.status === 'in_progress' && elapsedSeconds >= SESSION_LIMIT) {
+      t.status = 'complete';
+      t.reply = "That's all the time we have. I've sent what you told me to the doctor.";
     }
-    res.json(response.parsed_output);
+    let intake: Intake = { ...t, form: null, routing: null, doctorReport: null, patientSummary: null };
+    const usage = [turn.usage];
+
+    // 2. Once the interview ends, fill in the form and write the routing,
+    //    doctor report and patient summary. Two calls side by side: faster,
+    //    and each output format stays small enough for structured outputs.
+    if (t.status !== 'in_progress') {
+      const finished = [...history, { role: 'assistant' as const, content: t.reply }];
+      const instruction = (what: string) => ({ role: 'user' as const, content: `(The intake is finished. ${what})` });
+      const [form, final] = await Promise.all([
+        client.beta.messages.parse({
+          ...request([...finished, instruction('Fill in the intake form (section 4) from the whole conversation, profile, labs and wearable data.')]),
+          output_config: { effort: 'low', format: betaZodOutputFormat(FormOnly) },
+        }),
+        client.beta.messages.parse({
+          ...request([...finished, instruction('Write the routing, doctor report and patient summary now, following sections 5-7.')]),
+          output_config: { effort: 'low', format: betaZodOutputFormat(Final) },
+        }),
+      ]);
+      usage.push(form.usage, final.usage);
+      if (!refused(form)) intake = { ...intake, form: form.parsed_output!.form };
+      if (!refused(final)) intake = { ...intake, ...final.parsed_output! };
+    }
+
+    console.log(`triage turn ${messages.length}: ${t.status}, ${t.urgency}, ${Math.round(elapsedSeconds)} s in, ${Date.now() - started} ms`);
+    // The app reads reply/done/urgency/report; the full intake form rides along.
+    res.json({
+      reply: t.reply,
+      done: t.status !== 'in_progress',
+      urgency: t.urgency,
+      report: toReport(intake),
+      intake,
+      usage,
+    });
   } catch (err) {
     console.error('triage failed', err);
     res.status(502).json({ error: 'triage_failed' });
@@ -115,15 +146,39 @@ const Lab = z.object({
   name: z.string().describe('Short title, e.g. "Lipid panel"'),
   date: z.string().describe('Collection date as YYYY-MM-DD, or today if not shown'),
   summary: z.string().describe('One plain-language sentence for the patient'),
-  highlights: z.array(z.object({ label: z.string(), value: z.string(), flag: z.enum(['normal', 'high', 'low']) })),
+  highlights: z.array(
+    z.object({
+      label: z.string(),
+      value: z.string(),
+      flag: z.enum(['normal', 'high', 'low']),
+    }),
+  ),
 });
 
 app.post('/labs/analyze', async (req, res) => {
-  const { base64, mimeType } = req.body as { base64: string; mimeType: string; fileName: string };
+  const { base64, mimeType } = req.body as {
+    base64: string;
+    mimeType: string;
+    fileName: string;
+  };
   const file: Anthropic.Beta.BetaContentBlockParam =
     mimeType === 'application/pdf'
-      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } }
-      : { type: 'image', source: { type: 'base64', media_type: mimeType as 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif', data: base64 } };
+      ? {
+          type: 'document',
+          source: {
+            type: 'base64',
+            media_type: 'application/pdf',
+            data: base64,
+          },
+        }
+      : {
+          type: 'image',
+          source: {
+            type: 'base64',
+            media_type: mimeType as 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif',
+            data: base64,
+          },
+        };
 
   try {
     const response = await client.beta.messages.parse({
@@ -135,7 +190,13 @@ app.post('/labs/analyze', async (req, res) => {
       messages: [
         {
           role: 'user',
-          content: [file, { type: 'text', text: "Read this lab report. List the most clinically relevant results (at most 10), flagging each against the report's own reference range." }],
+          content: [
+            file,
+            {
+              type: 'text',
+              text: "Read this lab report. List the most clinically relevant results (at most 10), flagging each against the report's own reference range.",
+            },
+          ],
         },
       ],
     });
@@ -149,6 +210,44 @@ app.post('/labs/analyze', async (req, res) => {
     res.status(502).json({ error: 'lab_failed' });
   }
 });
+
+// ---------------------------------------------------------------------------
+// Voice: ElevenLabs text-to-speech. The key stays here; the app gets MP3 bytes.
+// What Symptym says can include health details, so this needs a BAA with
+// ElevenLabs before real patients use it.
+// ---------------------------------------------------------------------------
+
+// Sarah (built-in "Mature, Reassuring"). Free ElevenLabs plans can't use Voice Library voices over the API.
+const VOICE_ID = process.env.ELEVENLABS_VOICE_ID ?? 'EXAVITQu4vr4xnSDxMaL';
+const VOICE_MODEL = process.env.ELEVENLABS_MODEL ?? 'eleven_multilingual_v2';
+
+// GET /tts?text=... streams the audio, so the app can hand the URL straight to
+// its audio player and start playing before the whole clip has arrived.
+// POST { text } returns the same audio.
+async function tts(rawText: unknown, res: express.Response) {
+  const key = process.env.ELEVENLABS_API_KEY;
+  if (!key) return void res.status(503).json({ error: 'tts_not_configured' });
+  const text = typeof rawText === 'string' ? rawText.trim().slice(0, 1000) : '';
+  if (!text) return void res.status(400).json({ error: 'text_required' });
+  try {
+    const upstream = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}/stream?output_format=mp3_44100_64`, {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: VOICE_MODEL }),
+    });
+    if (!upstream.ok || !upstream.body) {
+      console.error('tts failed', upstream.status, await upstream.text());
+      return void res.status(502).json({ error: 'tts_failed' });
+    }
+    res.type('audio/mpeg');
+    Readable.fromWeb(upstream.body as never).pipe(res);
+  } catch (err) {
+    console.error('tts failed', err);
+    if (!res.headersSent) res.status(502).json({ error: 'tts_failed' });
+  }
+}
+app.get('/tts', (req, res) => tts(req.query.text, res));
+app.post('/tts', (req, res) => tts(req.body?.text, res));
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true });

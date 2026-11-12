@@ -1,13 +1,16 @@
 import { useFonts } from 'expo-font';
 import type { ReactNode } from 'react';
-import { Stack } from 'expo-router';
+import { Stack } from 'expo-router/js-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { LogBox } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '../lib/care'; // registers the notification handler
 import { IntroGate } from '../components/HeroIntro';
+import { PortalProvider } from '../components/Motion';
 import { StoreProvider, useStore } from '../lib/store';
 import { colors } from '../lib/theme';
+import { transitions } from '../lib/transitions';
 
 // React Native's shadow performance tips flood the in-app warning popup; they
 // still print in the Metro terminal.
@@ -24,23 +27,38 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <SafeAreaProvider>
-      <StoreProvider>
-        <StatusBar style="dark" />
-        <FirstLaunchIntro>
-          <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.white } }}>
-            <Stack.Screen name="index" options={{ animation: 'none' }} />
-            <Stack.Screen name="onboarding/welcome" options={{ animation: 'fade' }} />
-            <Stack.Screen name="onboarding/loading" options={{ animation: 'fade', gestureEnabled: false }} />
-            {/* Loading → Home is a soft fade reveal, like the design's zoom-fade. */}
-            <Stack.Screen name="(tabs)" options={{ animation: 'fade', gestureEnabled: false }} />
-            <Stack.Screen name="triage" options={{ animation: 'fade_from_bottom', gestureEnabled: false }} />
-            <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
-            <Stack.Screen name="emergency" options={{ animation: 'fade' }} />
-          </Stack>
-        </FirstLaunchIntro>
-      </StoreProvider>
-    </SafeAreaProvider>
+    // The dark backdrop shows around a screen while it's pushed back during a transition.
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.navy900 }}>
+      <SafeAreaProvider>
+        <StoreProvider>
+          <StatusBar style="dark" />
+          <FirstLaunchIntro>
+            <PortalProvider>
+            <Stack
+              screenOptions={({ route }) => ({
+                headerShown: false,
+                cardStyle: { backgroundColor: colors.white },
+                // Onboarding steps flow into each other; everything else pushes with depth.
+                ...(route.name.startsWith('onboarding/') ? transitions.flow : transitions.depth),
+              })}
+            >
+              <Stack.Screen name="index" options={{ animation: 'none' }} />
+              <Stack.Screen name="onboarding/welcome" options={transitions.fade} />
+              <Stack.Screen name="onboarding/loading" options={transitions.fade} />
+              <Stack.Screen name="(tabs)" options={transitions.fade} />
+              <Stack.Screen name="doctor/index" options={transitions.fade} />
+              {/* The intake opens through a portal (components/Motion.tsx) that hides the push, so it only fades. */}
+              <Stack.Screen name="triage" options={transitions.fade} />
+              {/* Immersive moments zoom in. */}
+              <Stack.Screen name="call/[id]" options={transitions.zoom} />
+              <Stack.Screen name="doctor/call/[id]" options={transitions.zoom} />
+              <Stack.Screen name="emergency" options={transitions.zoom} />
+            </Stack>
+            </PortalProvider>
+          </FirstLaunchIntro>
+        </StoreProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

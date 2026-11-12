@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "dev": "tsx watch --include \"src/**/*.md\" --env-file-if-exists=.env src/index.ts",
+    "start": "tsx --env-file-if-exists=.env src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "eval": "tsx --env-file-if-exists=.env evals/run.ts",
+    "chat": "tsx scripts/chat.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

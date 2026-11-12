@@ -1,18 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Entrance, Gradient, PressScale, PrimaryButton, SymptomChip } from '../components/ds';
+import { Entrance, Gradient, PressScale, PrimaryButton } from '../components/ds';
 import { Icon, type IconName } from '../components/Icon';
 import { MicOrb } from '../components/MicOrb';
+import { Burst, DrawCheck, usePortal } from '../components/Motion';
 import { bookInPerson } from '../lib/care';
 import { useStore } from '../lib/store';
 import { colors, font, radii, shadows } from '../lib/theme';
 import { API_URL, greetingFor, nextTurn } from '../lib/triage';
 import type { Consult, Message } from '../lib/types';
 import { uid } from '../lib/util';
-import { speak, stopSpeaking, useVoiceInput } from '../lib/voice';
+import { speak, stopSpeaking, useVoiceInput, voiceHint } from '../lib/voice';
 
 type Phase = 'idle' | 'speaking' | 'thinking';
 
@@ -24,13 +25,20 @@ const OPENERS: Record<string, string> = {
   'Stomach ache': 'I have a stomach ache',
 };
 
+// Voice is off while the intake's wording is being tuned: every visit opens as a text chat.
+const VOICE_DISABLED = true;
+// Entrances start as the portal from the home screen dissolves.
+const ARRIVE = 380;
+
 export default function Triage() {
   const params = useLocalSearchParams<{ mode?: string; symptom?: string }>();
-  const chatMode = params.mode === 'chat';
+  const chatMode = VOICE_DISABLED || params.mode === 'chat';
   const { state, upsertConsult } = useStore();
   const pad = useSafeAreaInsets();
   const [consultId] = useState(() => uid('c'));
   const [createdAt] = useState(() => Date.now());
+  const reportBtn = useRef<ViewInstance>(null);
+  const openReport = usePortal(reportBtn);
   const [messages, setMessages] = useState<Message[]>([]);
   const [phase, setPhase] = useState<Phase>('idle');
   const [paused, setPaused] = useState(false);
@@ -40,6 +48,7 @@ export default function Triage() {
   const messagesRef = useRef<Message[]>([]);
   const doneRef = useRef(false);
   const pausedRef = useRef(false);
+  const lastQuestionRef = useRef<string | undefined>(undefined);
   const voiceOutRef = useRef(!chatMode);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
 
@@ -58,8 +67,9 @@ export default function Triage() {
     setMessages(messagesRef.current);
   };
 
+  // The last question asked primes Whisper with the kind of answer to expect.
   const listen = () => {
-    if (!chatMode && !doneRef.current && !pausedRef.current && voice.available) voice.start();
+    if (!chatMode && !doneRef.current && !pausedRef.current && voice.available) voice.start(lastQuestionRef.current);
   };
 
   const say = (text: string, then?: () => void) => {
@@ -76,6 +86,7 @@ export default function Triage() {
   };
 
   const ask = (text: string) => {
+    lastQuestionRef.current = text;
     push({ id: uid('m'), role: 'assistant', text });
     say(text, listen);
   };
@@ -104,7 +115,7 @@ export default function Triage() {
     setDraft('');
     setPhase('thinking');
 
-    const result = await nextTurn({ messages: messagesRef.current, profile: state.profile, labs: state.labs, wearable: state.wearable });
+    const result = await nextTurn({ messages: messagesRef.current, profile: state.profile, labs: state.labs, wearable: state.wearable, elapsedSeconds: (Date.now() - createdAt) / 1000 });
 
     if (!result.done) {
       ask(result.reply);
@@ -119,6 +130,7 @@ export default function Triage() {
       createdAt,
       messages: messagesRef.current,
       report: result.report ?? undefined,
+      intake: result.intake,
       status: result.urgency === 'emergency' ? 'emergency' : 'ready',
       appointment: result.urgency === 'urgent' && result.report ? bookInPerson(result.report.specialty) : undefined,
     };
@@ -167,18 +179,16 @@ export default function Triage() {
   const status = voice.listening
     ? 'Listening…'
     : phase === 'thinking'
-      ? 'Thinking…'
+      ? ' ' // the caption above says "Thinking"
       : phase === 'speaking'
         ? 'Speaking…'
-        : voice.error === 'audio-capture'
-          ? 'Mic unavailable here. Type below.'
-          : 'Tap to speak';
+        : (voiceHint(voice) ?? 'Tap to speak');
 
   return (
     <Gradient name="screenHero" style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingTop: Math.max(pad.top + 9, 32), paddingHorizontal: 24, gap: 16 }}>
-          <Entrance index={0} baseDelay={0} style={s.header}>
+          <Entrance index={0} baseDelay={ARRIVE} style={s.header}>
             <PressScale onPress={() => router.back()} scale={0.92} accessibilityLabel="Close" style={s.square}>
               <Icon name="close" color={colors.navy900} />
             </PressScale>
@@ -205,10 +215,10 @@ export default function Triage() {
           <Transcript messages={messages} thinking={phase === 'thinking'} scrollRef={scrollRef} style={{ flex: 1 }} />
         ) : (
           <View style={{ flex: 1 }}>
-            <Entrance index={1} baseDelay={0} style={{ paddingHorizontal: 24, marginTop: 20 }}>
+            <Entrance index={1} baseDelay={ARRIVE} style={{ paddingHorizontal: 24, marginTop: 20 }}>
               <Caption text={currentQuestion} thinking={phase === 'thinking'} />
             </Entrance>
-            <Entrance index={2} baseDelay={0} scaleFrom={0.9} style={{ alignItems: 'center', gap: 6 }}>
+            <Entrance index={2} baseDelay={ARRIVE} scaleFrom={0.9} style={{ alignItems: 'center', gap: 6 }}>
               <MicOrb listening={voice.listening} speaking={phase === 'speaking'} onPress={onOrb} glow={200} ring={150} />
               <Text style={font(15, 600, colors.navy700)}>{voice.partial ? `“${voice.partial}”` : status}</Text>
             </Entrance>
@@ -218,20 +228,9 @@ export default function Triage() {
 
         <View style={[s.bottom, { paddingBottom: Math.max(pad.bottom, 16) }]}>
           {done ? (
-            <Entrance baseDelay={0} style={{ gap: 12 }}>
-              <View style={s.doneRow}>
-                <Icon name="check" size={20} color={colors.ok} strokeWidth={2.6} />
-                <Text style={font(15, 700, colors.navy900)}>Intake complete. Your clinical report is ready.</Text>
-              </View>
-              <PrimaryButton label="View my report" icon="file" onPress={() => router.replace(`/report/${consultId}`)} />
-            </Entrance>
+            <ReportReady buttonRef={reportBtn} onOpen={() => openReport(() => router.replace({ pathname: '/report/[id]', params: { id: consultId, fresh: '1' } }), 'file')} />
           ) : (
-            <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
-                <SymptomChip label="I don't know" onPress={() => handleUser("I don't know")} />
-                <SymptomChip label="Prefer not to say" onPress={() => handleUser('Prefer not to say')} />
-                <SymptomChip label="No" onPress={() => handleUser('No')} />
-              </ScrollView>
+            <Entrance baseDelay={ARRIVE} index={3} offset={40}>
               <View style={s.inputRow}>
                 <View style={s.input}>
                   <TextInput
@@ -259,7 +258,7 @@ export default function Triage() {
                   <Control icon={paused ? 'play' : 'pause'} label={paused ? 'Resume' : 'Pause'} onPress={togglePause} />
                 </View>
               )}
-            </>
+            </Entrance>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -267,19 +266,58 @@ export default function Triage() {
   );
 }
 
-/** Current question in large type; fades up when it changes. */
+/** The finish: a check draws itself, particles burst, then the report button springs up. */
+function ReportReady({ buttonRef, onOpen }: { buttonRef: React.RefObject<ViewInstance | null>; onOpen: () => void }) {
+  const [burst, setBurst] = useState(0);
+  const text = useRef(new Animated.Value(0)).current;
+  const btn = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const t = setTimeout(() => setBurst(1), 700); // as the check lands
+    Animated.sequence([
+      Animated.delay(650),
+      Animated.timing(text, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.spring(btn, { toValue: 1, speed: 9, bounciness: 10, useNativeDriver: true }),
+    ]).start();
+    return () => clearTimeout(t);
+  }, [text, btn]);
+  const lift = (v: Animated.Value, d: number) => ({ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [d, 0] }) }] });
+  return (
+    <View style={{ gap: 14, alignItems: 'center' }}>
+      <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Burst trigger={burst} count={20} distance={120} />
+        <DrawCheck size={76} />
+      </View>
+      <Animated.View style={[{ alignItems: 'center', gap: 2 }, lift(text, 12)]}>
+        <Text style={font(18, 800, colors.navy900)}>Your report is ready</Text>
+        <Text style={font(14, 500, colors.slate600)}>We've matched you with a doctor.</Text>
+      </Animated.View>
+      <Animated.View ref={buttonRef} collapsable={false} style={[{ alignSelf: 'stretch' }, lift(btn, 30)]}>
+        <PrimaryButton label="View my report" icon="file" onPress={onOpen} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Current question in large type; fades up when it changes. Shows "Thinking" while the next one is on its way. */
 function Caption({ text, thinking }: { text: string; thinking: boolean }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     v.setValue(0);
     Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [text, v]);
+  }, [text, thinking, v]);
+  if (thinking) {
+    return (
+      <Animated.View style={{ minHeight: 58, alignItems: 'center', justifyContent: 'center', opacity: v }}>
+        <Thinking size={22} />
+      </Animated.View>
+    );
+  }
   return (
     <Animated.Text
       accessibilityLiveRegion="polite"
       style={[
         font(22, 700, colors.navy900, { letterSpacing: -0.4, lineHeight: 1.3 }),
-        { textAlign: 'center', minHeight: 58, opacity: thinking ? 0.45 : v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
+        { textAlign: 'center', minHeight: 58, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
       ]}
     >
       {text}
@@ -344,20 +382,33 @@ function Bubble({ message, compact }: { message: Message; compact?: boolean }) {
 }
 
 function TypingDots() {
+  return (
+    <View style={[s.bubble, s.ai, { paddingVertical: 14 }]}>
+      <Thinking size={16} />
+    </View>
+  );
+}
+
+/** "Thinking" followed by three dots that pulse in turn. */
+function Thinking({ size }: { size: number }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
   }, [v]);
+  const dot = Math.round(size * 0.32);
   return (
-    <View style={[s.bubble, s.ai, { flexDirection: 'row', gap: 5, paddingVertical: 16 }]}>
-      {[0, 1, 2].map(i => (
-        <Animated.View
-          key={i}
-          style={[s.typing, { opacity: v.interpolate({ inputRange: [0, (i + 0.5) / 3.5, 1], outputRange: [0.3, 1, 0.3] }) }]}
-        />
-      ))}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.3) }} accessibilityLabel="Thinking" accessibilityLiveRegion="polite">
+      <Text style={font(size, 700, colors.slate600, { letterSpacing: -0.2 })}>Thinking</Text>
+      <View style={{ flexDirection: 'row', gap: Math.round(dot * 0.7), paddingTop: Math.round(size * 0.25) }}>
+        {[0, 1, 2].map(i => (
+          <Animated.View
+            key={i}
+            style={[s.typing, { width: dot, height: dot, borderRadius: dot / 2, opacity: v.interpolate({ inputRange: [0, (i + 0.5) / 3.5, 1], outputRange: [0.25, 1, 0.25] }) }]}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -386,5 +437,4 @@ const s = StyleSheet.create({
   send: { width: 52, height: 52, borderRadius: radii.button, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
   control: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
-  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center' },
 });

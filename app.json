@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.symptym.app"
+      "bundleIdentifier": "com.symptym.app",
+      "appleTeamId": "2ZJH835YU9"
     },
     "android": {
       "adaptiveIcon": {
@@ -24,23 +25,27 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/without-push-entitlement",
       "expo-router",
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "Symptym listens so you can describe how you feel.",
-          "speechRecognitionPermission": "Symptym turns your voice into text for your doctor."
-        }
-      ],
       [
         "expo-camera",
         {
           "cameraPermission": "Your doctor sees you on video calls.",
-          "microphonePermission": "Your doctor hears you on video calls."
+          "microphonePermission": "Symptym listens so you can answer by voice and talk to your doctor. Your voice is transcribed on this phone."
         }
       ],
       "expo-notifications",
-      "expo-document-picker"
+      "expo-document-picker",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Symptym reads your heart rate, sleep, steps, blood oxygen, HRV, height and weight so your doctor sees the full picture.",
+          "NSHealthUpdateUsageDescription": "Symptym doesn't write to Apple Health.",
+          "background": false
+        }
+      ],
+      "expo-secure-store",
+      "@config-plugins/react-native-webrtc"
     ],
     "scheme": "symptym",
     "experiments": {

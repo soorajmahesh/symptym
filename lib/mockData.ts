@@ -1,4 +1,4 @@
-import type { Doctor, LabReport, Profile, Wearable } from './types';
+import type { Doctor, Profile } from './types';
 
 export const defaultProfile: Profile = {
   onboarded: false,
@@ -9,45 +9,28 @@ export const defaultProfile: Profile = {
   gender: '',
   heightCm: 170,
   weightKg: 64,
-  conditions: ['Mild asthma'],
-  allergies: ['Penicillin'],
-  currentMedications: ['Albuterol inhaler (as needed)'],
-  address: '221 Market St, Apt 4B',
+  conditions: [],
+  allergies: [],
+  currentMedications: [],
+  address: '',
+  insurance: null,
 };
 
-export const doctors: Doctor[] = [
-  { id: 'd1', name: 'Dr. Priya Raman', specialty: 'General Practice', rating: 4.9, years: 12 },
-  { id: 'd2', name: 'Dr. Elena Ruiz', specialty: 'Internal Medicine', rating: 4.8, years: 15 },
-  { id: 'd3', name: 'Dr. James Okafor', specialty: 'Dermatology', rating: 4.9, years: 9 },
-  { id: 'd4', name: 'Dr. Sam Lee', specialty: 'Gastroenterology', rating: 4.7, years: 11 },
-  { id: 'd5', name: 'Dr. Aisha Khan', specialty: 'Neurology', rating: 4.9, years: 14 },
-  { id: 'd6', name: 'Dr. Marcus Bell', specialty: 'Pulmonology', rating: 4.8, years: 10 },
-];
-
-export const defaultWearable: Wearable = {
-  source: 'Demo data',
-  syncedAt: Date.now(),
-  restingHeartRate: 64,
-  heartRate: 72,
-  steps: 6240,
-  sleepHours: 6.8,
-  spo2: 98,
-  hrv: 48,
+// One placeholder doctor for testing; the specialty is filled in from triage.
+// Replace with real clinicians once they're on the platform.
+export const testDoctor: Doctor = {
+  id: 'd1',
+  name: 'Dr. Priya Raman',
+  specialty: 'General Practice',
+  rating: 4.9,
+  years: 12,
+  photo: require('../assets/doctors/priya-raman.jpg'),
+  qualifications: 'MD · Board-certified in Family Medicine',
+  bio: 'Dr. Raman has cared for patients of all ages for 12 years, from everyday illnesses and injuries to long-term conditions. She focuses on clear answers and a plan you can follow at home.',
+  education: ['MD, University of Michigan Medical School', 'Residency in Family Medicine, UCSF'],
+  languages: ['English', 'Hindi', 'Tamil'],
+  licensedIn: ['CA', 'NY', 'TX'],
 };
-
-export const defaultLabs: LabReport[] = [
-  {
-    id: 'lab_demo',
-    name: 'Complete Blood Count + Vitamin D',
-    date: '2026-08-14',
-    summary: 'Mostly normal. Vitamin D is low.',
-    highlights: [
-      { label: 'Hemoglobin', value: '14.1 g/dL', flag: 'normal' },
-      { label: 'WBC', value: '6.8 K/µL', flag: 'normal' },
-      { label: 'Vitamin D', value: '18 ng/mL', flag: 'low' },
-    ],
-  },
-];
 
 // Pharmacy price list (demo). Unknown items fall back to a flat price.
 const prices: Record<string, number> = {

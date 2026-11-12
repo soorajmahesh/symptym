@@ -23,6 +23,14 @@ export const colors = {
   segmentTrack: '#E3ECF8',
   tabDivider: '#DFE8F3',
   radioIdle: '#767676',
+  // Blush accent: used sparingly against navy (glows, progress, selected tints).
+  pink400: '#E98AB0',
+  pink200: '#F6C6D9',
+  blush: '#FBEAF2',
+  // Liquid-glass surfaces.
+  glassEdge: 'rgba(255,255,255,0.75)',
+  glassFill: 'rgba(255,255,255,0.55)',
+  glassTint: 'rgba(255,255,255,0.35)',
   // Status colors (not in the onboarding spec; tuned to sit with the navy palette).
   ok: '#1E7A4C',
   okSoft: '#E3F4EA',
@@ -49,11 +57,11 @@ export const gradients = {
   screenHero: { ...deg180, colors: ['#E4EEFB', '#F4F8FE', '#FFFFFF'], locations: [0, 0.55, 1] },
   welcome: { ...deg180, colors: ['#E4EEFB', '#F4F8FE', '#FFFFFF'], locations: [0, 0.5, 1] },
   primary: { ...deg135, colors: ['#2A528C', colors.navy900] },
-  tile: { ...deg135, colors: ['#D7E7FB', '#F1F7FF'] },
+  tile: { ...deg135, colors: ['#D7E7FB', '#F7EEF5'] },
   tileSoft: { ...deg135, colors: ['#D7E7FB', '#EEF5FF'] },
   info: { ...deg135, colors: ['#DDEAFB', '#F1F7FF'] },
   chatButton: { ...deg135, colors: ['#DDEAFB', '#F3F8FF'] },
-  progress: { ...deg90, colors: [colors.sky300, colors.navy900] },
+  progress: { ...deg90, colors: [colors.pink200, colors.sky300, colors.navy900], locations: [0, 0.4, 1] },
   otpFilled: { ...deg180, colors: ['#F3F8FF', '#E6F0FC'] },
   inputSoft: { ...deg180, colors: ['#F6FAFF', '#EDF4FD'] },
   upload: { ...deg160, colors: ['#E1EDFC', '#F6FAFF'] },

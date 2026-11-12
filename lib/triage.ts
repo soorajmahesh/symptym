@@ -1,5 +1,5 @@
 import { detectRedFlags } from './redFlags';
-import type { LabReport, Message, Profile, SuggestedMedication, TriageReport, Urgency, Wearable } from './types';
+import type { Intake, LabReport, Message, Profile, SuggestedMedication, TriageReport, Urgency, Wearable } from './types';
 
 /** Set EXPO_PUBLIC_API_URL (e.g. http://localhost:8787) to use the Claude-powered server. */
 export const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') ?? '';
@@ -8,7 +8,8 @@ export interface TriageContext {
   messages: Message[];
   profile: Profile;
   labs: LabReport[];
-  wearable: Wearable;
+  wearable: Wearable | null;
+  elapsedSeconds?: number; // time since the intake started; the server caps it at 3 minutes
 }
 
 export interface TurnResult {
@@ -16,15 +17,18 @@ export interface TurnResult {
   done: boolean;
   urgency: Urgency;
   report: TriageReport | null;
+  intake?: Intake; // present when the Claude server answered
 }
 
 export function greetingFor(profile: Profile) {
-  return `Hi ${profile.firstName || 'there'}, I'm Symptym. Tell me what's going on. How are you feeling today?`;
+  return `Hi ${profile.firstName || 'there'}, I'm Symptym. What's going on?`;
 }
 
 export async function nextTurn(ctx: TriageContext): Promise<TurnResult> {
-  const lastUser = [...ctx.messages].reverse().find(m => m.role === 'user');
-  const flags = lastUser ? detectRedFlags(lastUser.text) : [];
+  // Check everything the patient has said, so combinations across messages
+  // ("I'm 30 weeks pregnant" ... "there's some bleeding") are caught too.
+  const said = ctx.messages.filter(m => m.role === 'user').map(m => m.text).join('.\n');
+  const flags = detectRedFlags(said);
   if (flags.length) return emergencyResult(ctx, flags);
 
   if (API_URL) {
@@ -35,8 +39,10 @@ export async function nextTurn(ctx: TriageContext): Promise<TurnResult> {
         body: JSON.stringify(ctx),
       });
       if (res.ok) return (await res.json()) as TurnResult;
-    } catch {
+      console.log(`[triage] server answered ${res.status}; using the offline script`);
+    } catch (err) {
       // Server unreachable: fall through to the offline engine so the patient is never stuck.
+      console.log('[triage] server unreachable; using the offline script', err);
     }
   }
   return localTurn(ctx);
@@ -65,7 +71,7 @@ const FOLLOW_UP: Record<Category, string> = {
   general: 'Any other symptoms, like fever, nausea, dizziness, or pain somewhere else?',
 };
 
-const PLAYBOOK: Record<Category, { specialty: string; conditions: TriageReport['likelyConditions']; plan: string; meds: SuggestedMedication[] }> = {
+const PLAYBOOK: Record<Category, { specialty: string; conditions: TriageReport['likelyConditions']; plan: string[]; meds: SuggestedMedication[] }> = {
   respiratory: {
     specialty: 'General Practice',
     conditions: [
@@ -73,7 +79,7 @@ const PLAYBOOK: Record<Category, { specialty: string; conditions: TriageReport['
       { name: 'Influenza', likelihood: 'medium' },
       { name: 'Strep throat', likelihood: 'low' },
     ],
-    plan: 'Rest, fluids, and symptom relief. Doctor to check whether a flu or strep test is needed.',
+    plan: ['Rest, fluids, and symptom relief.', 'Doctor to check whether a flu or strep test is needed.'],
     meds: [{ name: 'Acetaminophen', dose: '500 mg', timesPerDay: 3, durationDays: 5, instructions: 'Take with water as needed for fever or pain.' }],
   },
   headache: {
@@ -83,7 +89,7 @@ const PLAYBOOK: Record<Category, { specialty: string; conditions: TriageReport['
       { name: 'Migraine', likelihood: 'medium' },
       { name: 'Dehydration', likelihood: 'low' },
     ],
-    plan: 'Hydrate, rest in a dark room, limit screens. Doctor to review triggers.',
+    plan: ['Hydrate, rest in a dark room, limit screens.', 'Doctor to review triggers.'],
     meds: [{ name: 'Ibuprofen', dose: '400 mg', timesPerDay: 3, durationDays: 3, instructions: 'Take with food.' }],
   },
   gi: {
@@ -92,7 +98,7 @@ const PLAYBOOK: Record<Category, { specialty: string; conditions: TriageReport['
       { name: 'Viral gastroenteritis', likelihood: 'high' },
       { name: 'Food poisoning', likelihood: 'medium' },
     ],
-    plan: 'Small sips of fluids, bland diet. Doctor to assess hydration.',
+    plan: ['Small sips of fluids, bland diet.', 'Doctor to assess hydration.'],
     meds: [
       { name: 'Oral rehydration salts', dose: '1 sachet', timesPerDay: 3, durationDays: 3, instructions: 'Dissolve in 200 ml water.' },
       { name: 'Ondansetron', dose: '4 mg', timesPerDay: 2, durationDays: 2, instructions: 'For nausea. Let it dissolve on the tongue.' },
@@ -104,19 +110,19 @@ const PLAYBOOK: Record<Category, { specialty: string; conditions: TriageReport['
       { name: 'Contact dermatitis', likelihood: 'high' },
       { name: 'Allergic reaction (mild)', likelihood: 'medium' },
     ],
-    plan: 'Avoid the trigger, cool compresses. Doctor to look at the rash on video.',
+    plan: ['Avoid the trigger, cool compresses.', 'Doctor to look at the rash on video.'],
     meds: [{ name: 'Cetirizine', dose: '10 mg', timesPerDay: 1, durationDays: 7, instructions: 'Take at night; may cause drowsiness.' }],
   },
   urinary: {
     specialty: 'General Practice',
     conditions: [{ name: 'Urinary tract infection', likelihood: 'high' }],
-    plan: 'Fluids. Doctor to decide on antibiotics (note penicillin allergy if present).',
+    plan: ['Fluids.', 'Doctor to decide on antibiotics (note penicillin allergy if present).'],
     meds: [{ name: 'Nitrofurantoin', dose: '100 mg', timesPerDay: 2, durationDays: 5, instructions: 'Take with food. Finish the full course.' }],
   },
   general: {
     specialty: 'Internal Medicine',
     conditions: [{ name: 'Needs clinician evaluation', likelihood: 'medium' }],
-    plan: 'Doctor to evaluate on video.',
+    plan: ['Doctor to evaluate on video.'],
     meds: [],
   },
 };
@@ -177,8 +183,9 @@ function historyNotes(ctx: TriageContext, tried?: string) {
     ...profile.currentMedications.map(m => `Takes: ${m}`),
   ];
   if (tried) notes.push(`Tried so far: ${tried}`);
-  if (wearable.heartRate - wearable.restingHeartRate > 15) notes.push(`Wearable: heart rate ${wearable.heartRate} bpm vs resting ${wearable.restingHeartRate}`);
-  if (wearable.sleepHours < 6) notes.push(`Wearable: only ${wearable.sleepHours}h sleep`);
+  if (wearable?.heartRate != null && wearable.restingHeartRate != null && wearable.heartRate - wearable.restingHeartRate > 15)
+    notes.push(`Wearable: heart rate ${wearable.heartRate} bpm vs resting ${wearable.restingHeartRate}`);
+  if (wearable?.sleepHours != null && wearable.sleepHours < 6) notes.push(`Wearable: only ${wearable.sleepHours}h sleep`);
   for (const lab of labs.slice(0, 2)) {
     for (const h of lab.highlights.filter(h => h.flag !== 'normal')) notes.push(`Lab (${lab.date}): ${h.label} ${h.value} (${h.flag})`);
   }
@@ -199,7 +206,7 @@ function emergencyResult(ctx: TriageContext, flags: string[]): TurnResult {
       relevantHistory: historyNotes(ctx),
       redFlags: flags,
       likelyConditions: [],
-      suggestedPlan: 'Emergency evaluation needed.',
+      suggestedPlan: ['Emergency evaluation needed.'],
       suggestedMedications: [],
       specialty: 'Emergency Medicine',
       urgency: 'emergency',

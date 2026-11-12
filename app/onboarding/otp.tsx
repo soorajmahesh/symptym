@@ -1,17 +1,22 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { BackButton, Entrance, Gradient, OnboardingScaffold, PrimaryButton, PressScale } from '../../components/ds';
+import { finishSignIn, startSignIn } from '../../lib/cloud';
+import { ensureDoctor } from '../../lib/doctor';
 import { useStore } from '../../lib/store';
 import { colors, font, radii, type } from '../../lib/theme';
 
 const LENGTH = 6;
 
-// Demo verification: any 6-digit code passes. Swap in your SMS provider
-// (Twilio Verify, Firebase Auth) where `verify` resolves.
+// Supabase checks the code. A returning user whose profile is already saved
+// skips the rest of onboarding.
 export default function Otp() {
-  const { state } = useStore();
+  const { as } = useLocalSearchParams<{ as?: 'doctor' }>();
+  const { state, pullFromCloud, setRole } = useStore();
+  const [error, setError] = useState('');
+  const digits = state.profile.phone.replace(/\D/g, '');
   const [code, setCode] = useState('');
   const [focused, setFocused] = useState(true);
   const [verified, setVerified] = useState(false);
@@ -25,17 +30,42 @@ export default function Otp() {
     return () => clearTimeout(t);
   }, [seconds]);
 
+  const fail = (message = '') => {
+    setError(message);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+    shake.setValue(0);
+    Animated.timing(shake, { toValue: 1, duration: 480, easing: Easing.linear, useNativeDriver: true }).start();
+  };
+
   const verify = async (value = code) => {
-    if (value.length < LENGTH) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      shake.setValue(0);
-      Animated.timing(shake, { toValue: 1, duration: 480, easing: Easing.linear, useNativeDriver: true }).start();
-      return;
+    if (value.length < LENGTH) return fail();
+    setError('');
+    try {
+      await finishSignIn(digits, value);
+    } catch (err) {
+      console.log('[auth] verify failed', err);
+      setCode('');
+      return fail(err instanceof Error && /expired|invalid|otp/i.test(err.message) ? "That code isn't right. Try again." : "Couldn't check the code. Try again.");
     }
     setVerified(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (as === 'doctor') {
+      setRole('doctor');
+      const doctor = await ensureDoctor().catch(err => {
+        console.log('[doctor] load failed', err);
+        return null;
+      });
+      await new Promise(r => setTimeout(r, 450));
+      router.replace(doctor?.onboarded ? '/doctor' : '/doctor/setup');
+      return;
+    }
+    const existing = await pullFromCloud().catch(err => {
+      console.log('[cloud] load failed', err);
+      return null;
+    });
     await new Promise(r => setTimeout(r, 450));
-    router.push('/onboarding/name');
+    if (existing?.onboarded) router.replace('/(tabs)');
+    else router.push('/onboarding/name');
   };
 
   const translateX = shake.interpolate({ inputRange: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 1], outputRange: [0, -10, 10, -8, 6, -3, 0] });
@@ -79,6 +109,7 @@ export default function Otp() {
           maxLength={LENGTH}
           style={s.hidden}
         />
+        {error ? <Text style={font(14, 600, colors.danger)}>{error}</Text> : null}
         {seconds > 0 ? (
           <Text style={font(15, 400, colors.slate600)}>
             Didn't get it? Resend in <Text style={font(15, 700, colors.navy900)}>0:{String(seconds).padStart(2, '0')}</Text>
@@ -86,7 +117,12 @@ export default function Otp() {
         ) : (
           <View style={{ flexDirection: 'row' }}>
             <Text style={font(15, 400, colors.slate600)}>Didn't get it? </Text>
-            <PressScale onPress={() => setSeconds(28)}>
+            <PressScale
+              onPress={() => {
+                setSeconds(28);
+                startSignIn(digits).catch(() => setError("Couldn't resend the code."));
+              }}
+            >
               <Text style={font(15, 700, colors.navy700)}>Resend code</Text>
             </PressScale>
           </View>

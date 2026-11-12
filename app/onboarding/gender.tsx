@@ -4,7 +4,9 @@ import { View } from 'react-native';
 import { Entrance, OnboardingScaffold, OptionCard, PrimaryButton, ScreenIntro, StepHeader, haptic } from '../../components/ds';
 import { useStore } from '../../lib/store';
 
-const OPTIONS = ['Female', 'Male', 'Non-binary', 'Prefer not to say'];
+import { GENDERS } from '../../lib/util';
+
+const OPTIONS = GENDERS;
 
 export default function Gender() {
   const { state, updateProfile } = useStore();
