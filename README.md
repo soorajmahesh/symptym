@@ -192,7 +192,7 @@ Other server commands: `npm run typecheck`, `npm run eval`. App: `npm run typech
 
 ## Demo
 
-Video walkthrough: **[ADD VIDEO LINK HERE]**
+Video walkthrough: **https://www.loom.com/share/0b9027501afc4e0cba5784cc08f198dc**
 
 ## License
 
