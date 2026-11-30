@@ -63,6 +63,10 @@ function useStoreValue() {
           if (saved.profile && !('onboarded' in saved.profile)) saved.profile = initialState.profile;
           setState({ ...initialState, ...saved, profile: { ...initialState.profile, ...saved.profile } });
           stateRef.current = { ...initialState, ...saved };
+        } else {
+          // Nothing saved means a fresh install or wiped data, but iOS keeps the
+          // keychain (and the login in it) across reinstalls. Start signed out.
+          await signOut('local');
         }
         // Signed in: refresh from the server, which is the source of truth.
         // Doctors load their own data on their screens; this store holds the patient side.

@@ -1,4 +1,5 @@
--- Symptym schema.
+-- Symptym's schema.
+-- the stuff written needs to be edited before submission, there maybe TYPOS
 -- Account data (profiles) and clinical data (everything keyed by patient_id) are
 -- separate: health tables never hold a name or phone number, and are linked to
 -- the account only through profiles.patient_id. Row-level security limits every

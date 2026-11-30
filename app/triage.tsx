@@ -25,8 +25,8 @@ const OPENERS: Record<string, string> = {
   'Stomach ache': 'I have a stomach ache',
 };
 
-// Voice is off while the intake's wording is being tuned: every visit opens as a text chat.
-const VOICE_DISABLED = true;
+// Set to true to make every visit a text chat (e.g. while tuning the intake wording).
+const VOICE_DISABLED = false;
 // Entrances start as the portal from the home screen dissolves.
 const ARRIVE = 380;
 

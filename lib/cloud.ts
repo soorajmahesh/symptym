@@ -37,9 +37,10 @@ export async function finishSignIn(digits: string, code: string) {
   if (error) throw new CloudError(error.code ?? error.message);
 }
 
-export async function signOut() {
+/** `local` forgets the login on this phone only; the default also ends it on the user's other devices. */
+export async function signOut(scope: 'global' | 'local' = 'global') {
   patientId = null;
-  if (supabaseOn) await supabase.auth.signOut().catch(() => {});
+  if (supabaseOn) await supabase.auth.signOut({ scope }).catch(() => {});
 }
 
 export interface CloudProfile extends Omit<Profile, 'age' | 'heightCm' | 'weightKg'> {
