@@ -141,5 +141,3 @@ npm run typecheck
   region-aware.
 - **Web**: the app is iOS and Android only. Voice, video and Apple Health have
   no web versions yet.
-
-## DELETE BEFORE SUBMITTING : GO CLAIM AWS CREDITS !!!!!
