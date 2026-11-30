@@ -40,8 +40,8 @@
     <text x="285" y="402">Local notifications for doses</text>
     <text x="285" y="420" fill="#555">Offline interview if no server is set</text>
 
-    <rect x="140" y="442" width="290" height="120" rx="6" fill="#fff" stroke="#888"/>
-    <text x="285" y="462" font-weight="bold">Doctor side</text>
+    <rect x="140" y="442" width="290" height="120" rx="6" fill="#fff" stroke="#888" stroke-dasharray="5 4"/>
+    <text x="285" y="462" font-weight="bold">Doctor side (doctor-app branch)</text>
     <text x="285" y="484">Profile setup (specialty, license, NPI)</text>
     <text x="285" y="504">Patient queue + online presence</text>
     <text x="285" y="524">Patient chart + report</text>

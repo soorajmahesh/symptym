@@ -17,7 +17,7 @@ Symptym aims to fix the front of that process. You talk to the app the way you w
 1. **Sign in and onboarding.** The patient signs in with a phone number and one-time code (Supabase Auth). They add their age, sex, height and weight, and can upload lab reports and connect Apple Health.
 2. **Voice interview.** The patient talks to the app. Speech is detected with Silero VAD and transcribed on the phone with Whisper, so raw audio never leaves the device. Each answer is first checked on the phone against a list of emergency red flags (chest pain, stroke signs, trouble breathing and so on). If one fires, the app goes straight to the emergency screen.
 3. **Triage on the server.** The transcript goes to the Symptym server (`POST /triage`). The server sends it to an LLM along with 25 written clinical protocols and gets back the next question. When the interview ends (it is capped at 3 minutes), the server fills in a structured intake form, routes the patient to one of 13 specialties, and writes a doctor report and a plain-language patient summary. Replies are spoken with ElevenLabs, or with the phone's built-in voice if no key is set.
-4. **Matching and video visit.** The patient joins that specialty's queue. Doctors see the queue on the doctor side of the same app, open the patient's chart and report, and start the call. Video is peer-to-peer WebRTC; Supabase Realtime only relays the short setup messages on a private channel.
+4. **Matching and video visit.** The patient joins that specialty's queue. Doctors see the queue in the doctor app (kept on the [`doctor-app`](https://github.com/soorajmahesh/symptym/tree/doctor-app) branch), open the patient's chart and report, and start the call. Video is peer-to-peer WebRTC; Supabase Realtime only relays the short setup messages on a private channel.
 5. **Prescription and follow-up.** The doctor prescribes during the call. The patient checks out in the in-app pharmacy (demo data for now), tracks delivery, and gets local notifications at each dose.
 
 ## Tech Stack
@@ -41,7 +41,7 @@ Symptym aims to fix the front of that process. You talk to the app the way you w
 - **Node.js 22.9 or newer** and npm (`node -v` to check)
 - **Git**
 - An **Anthropic API key** (needed for the AI interview)
-- Optional: an ElevenLabs API key (nicer voice), a Supabase project (sign-in, cloud sync, doctor side, video)
+- Optional: an ElevenLabs API key (nicer voice), a Supabase project (sign-in, cloud sync, video)
 - To run the app: the **Expo Go** app on a phone, or Xcode (iOS simulator) / Android Studio (Android emulator) for a full development build
 
 ### 1. Clone and install
@@ -86,7 +86,7 @@ cp .env.example .env
 | `EXPO_PUBLIC_SUPABASE_URL` | Your Supabase project URL (optional). |
 | `EXPO_PUBLIC_SUPABASE_KEY` | Your Supabase anon key (optional). |
 
-Without the Supabase values, sign-in, cloud sync, the doctor side and video visits are turned off and data stays on the phone. Everything else works.
+Without the Supabase values, sign-in, cloud sync and video visits are turned off and data stays on the phone. Everything else works.
 
 **Quick look in Expo Go (under 5 minutes):**
 
@@ -105,13 +105,13 @@ npx expo run:android    # Android emulator or a connected device (needs Android 
 
 The first native build takes several minutes. The Whisper and VAD models download once, the first time you use voice.
 
-### 4. Optional: Supabase (sign-in, doctor side, video visits)
+### 4. Optional: Supabase (sign-in, video visits)
 
 1. Create a Supabase project.
 2. Run the SQL files in `supabase/migrations/` in order (`0001` to `0008`) in the SQL editor. They create the tables, row-level security policies and private realtime channels.
 3. In **Authentication → Providers**, turn on a phone provider (sign-in uses a one-time code).
 4. Put the project URL and anon key in `.env` and restart the app.
-5. To try the doctor side, tap **"Sign in as a doctor"** on the welcome screen with a second phone or simulator. Migration `0008` approves new doctors automatically, for testing.
+5. The doctor app is not on `main`. To take a video visit as a doctor, check out the `doctor-app` branch, run it on a second phone or simulator, and tap **"Sign in as a doctor"** on the welcome screen. Migration `0008` approves new doctors automatically, for testing.
 
 ## Examples
 
@@ -149,8 +149,8 @@ Open the app, finish onboarding, tap the orb on the home screen and describe a s
 ## Project Structure
 
 ```text
-app/                  Screens (Expo Router): onboarding, home, triage, report, call, pharmacy, doctor/
-components/           Shared UI: voice orb, video stage, chart sections, drug picker, intro animation
+app/                  Screens (Expo Router): onboarding, home, triage, report, call, pharmacy
+components/           Shared UI: voice orb, video stage, drug picker, intro animation
 lib/                  App logic: triage client, voice, red flags, video calls, Supabase sync, HealthKit
 server/src/           Express server, intake schemas, interview prompt, 25 clinical protocols
 server/test/          Red-flag and specialty-routing tests
@@ -176,7 +176,7 @@ Other server commands: `npm run typecheck`, `npm run eval`. App: `npm run typech
 - [x] Move speech-to-text on device (Whisper + Silero VAD) and add ElevenLabs voice
 - [x] Add phone-number sign-in and cloud sync with Supabase
 - [x] Add Apple Health onboarding and readings
-- [x] Build the doctor side: profile setup, patient queue, online presence, patient chart
+- [x] Build the doctor side: profile setup, patient queue, online presence, patient chart (now on the `doctor-app` branch)
 - [x] Add WebRTC video visits with Supabase signaling and specialty queues
 - [x] Add prescribing, pharmacy checkout, delivery tracking and dose reminders
 - [x] Add the insurance tab
