@@ -1,10 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { BackButton, Entrance, Gradient, OnboardingScaffold, PrimaryButton, PressScale } from '../../components/ds';
 import { finishSignIn, startSignIn } from '../../lib/cloud';
-import { ensureDoctor } from '../../lib/doctor';
 import { useStore } from '../../lib/store';
 import { colors, font, radii, type } from '../../lib/theme';
 
@@ -13,8 +12,7 @@ const LENGTH = 6;
 // Supabase checks the code. A returning user whose profile is already saved
 // skips the rest of onboarding.
 export default function Otp() {
-  const { as } = useLocalSearchParams<{ as?: 'doctor' }>();
-  const { state, pullFromCloud, setRole } = useStore();
+  const { state, pullFromCloud } = useStore();
   const [error, setError] = useState('');
   const digits = state.profile.phone.replace(/\D/g, '');
   const [code, setCode] = useState('');
@@ -49,16 +47,6 @@ export default function Otp() {
     }
     setVerified(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    if (as === 'doctor') {
-      setRole('doctor');
-      const doctor = await ensureDoctor().catch(err => {
-        console.log('[doctor] load failed', err);
-        return null;
-      });
-      await new Promise(r => setTimeout(r, 450));
-      router.replace(doctor?.onboarded ? '/doctor' : '/doctor/setup');
-      return;
-    }
     const existing = await pullFromCloud().catch(err => {
       console.log('[cloud] load failed', err);
       return null;

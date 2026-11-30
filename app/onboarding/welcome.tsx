@@ -4,7 +4,6 @@ import { Animated, Easing, Linking, StyleSheet, Text, View, type ViewInstance } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Entrance, Gradient, PressScale, PrimaryButton, RadialGlow } from '../../components/ds';
 import { useIntro } from '../../components/HeroIntro';
-import { Icon } from '../../components/Icon';
 import { colors, font, type } from '../../lib/theme';
 
 export default function Welcome() {
@@ -93,13 +92,7 @@ export default function Welcome() {
               <Text style={font(15, 700, colors.navy700)}>Log in</Text>
             </PressScale>
           </Entrance>
-          <Entrance index={6} baseDelay={150} style={{ alignItems: 'center', marginTop: 14 }}>
-            <PressScale onPress={() => router.push({ pathname: '/onboarding/phone', params: { as: 'doctor' } })} style={s.doctor} accessibilityLabel="Sign in as a doctor">
-              <Icon name="stethoscope" size={15} color={colors.navy700} />
-              <Text style={font(13, 600, colors.navy700)}>Sign in as a doctor</Text>
-            </PressScale>
-          </Entrance>
-          <Entrance index={7} baseDelay={150} style={{ marginTop: 16 }}>
+          <Entrance index={6} baseDelay={150} style={{ marginTop: 16 }}>
             <Text style={[font(12, 400, colors.slate600, { lineHeight: 1.5 }), { textAlign: 'center' }]}>
               By continuing you agree to our{' '}
               <Text style={s.link} onPress={() => Linking.openURL('https://symptym.com/terms')}>
@@ -125,6 +118,5 @@ function Still({ children, style }: ComponentProps<typeof Entrance>) {
 
 const s = StyleSheet.create({
   blob: { position: 'absolute' },
-  doctor: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(255,255,255,0.7)' },
   link: { ...font(12, 400, colors.navy700), textDecorationLine: 'underline' },
 });

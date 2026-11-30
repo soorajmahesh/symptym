@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BackButton, Entrance, Field, InfoNote, OnboardingScaffold, PrimaryButton, ScreenIntro } from '../../components/ds';
@@ -9,8 +9,6 @@ import { colors, font, radii, type } from '../../lib/theme';
 import { formatPhone } from '../../lib/util';
 
 export default function Phone() {
-  // Opened from "Sign in as a doctor": same phone sign-in, then the doctor app.
-  const { as } = useLocalSearchParams<{ as?: 'doctor' }>();
   const { state, updateProfile } = useStore();
   const [digits, setDigits] = useState(state.profile.phone.replace(/\D/g, ''));
   const [sending, setSending] = useState(false);
@@ -24,7 +22,7 @@ export default function Phone() {
     try {
       await startSignIn(digits);
       updateProfile({ phone: formatPhone(digits) });
-      router.push({ pathname: '/onboarding/otp', params: as ? { as } : {} });
+      router.push('/onboarding/otp');
     } catch (err) {
       console.log('[auth] send code failed', err);
       setError(err instanceof Error && /rate|too_many/i.test(err.message) ? 'Too many codes requested. Try again in a minute.' : "Couldn't send the code. Check the number and try again.");
@@ -39,10 +37,7 @@ export default function Phone() {
         <BackButton />
       </Entrance>
       <Entrance index={1}>
-        <ScreenIntro
-          title={as === 'doctor' ? 'Doctor sign-in' : "What's your phone number?"}
-          body={as === 'doctor' ? "Enter your mobile number. We'll text you a 6-digit code." : "We'll text you a 6-digit code to verify it's you."}
-        />
+        <ScreenIntro title="What's your phone number?" body="We'll text you a 6-digit code to verify it's you." />
       </Entrance>
       <Entrance index={2} style={{ gap: 8 }}>
         <Text style={type.label}>Mobile number</Text>

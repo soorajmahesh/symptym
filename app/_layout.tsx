@@ -46,12 +46,10 @@ export default function RootLayout() {
               <Stack.Screen name="onboarding/welcome" options={transitions.fade} />
               <Stack.Screen name="onboarding/loading" options={transitions.fade} />
               <Stack.Screen name="(tabs)" options={transitions.fade} />
-              <Stack.Screen name="doctor/index" options={transitions.fade} />
               {/* The intake opens through a portal (components/Motion.tsx) that hides the push, so it only fades. */}
               <Stack.Screen name="triage" options={transitions.fade} />
               {/* Immersive moments zoom in. */}
               <Stack.Screen name="call/[id]" options={transitions.zoom} />
-              <Stack.Screen name="doctor/call/[id]" options={transitions.zoom} />
               <Stack.Screen name="emergency" options={transitions.zoom} />
             </Stack>
             </PortalProvider>
