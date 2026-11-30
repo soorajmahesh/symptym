@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text x="30" y="40" font-size="22" font-weight="bold" fill="#111">Symptym - System Diagram (as built)</text>
+
+  <!-- Users -->
+  <g fill="none" stroke="#333" stroke-width="2">
+    <circle cx="55" cy="200" r="11"/><line x1="55" y1="211" x2="55" y2="245"/><line x1="35" y1="225" x2="75" y2="225"/><line x1="55" y1="245" x2="40" y2="270"/><line x1="55" y1="245" x2="70" y2="270"/>
+    <circle cx="55" cy="470" r="11"/><line x1="55" y1="481" x2="55" y2="515"/><line x1="35" y1="495" x2="75" y2="495"/><line x1="55" y1="515" x2="40" y2="540"/><line x1="55" y1="515" x2="70" y2="540"/>
+  </g>
+  <text x="55" y="290" font-size="13" font-weight="bold" text-anchor="middle">Patient</text>
+  <text x="55" y="560" font-size="13" font-weight="bold" text-anchor="middle">Doctor</text>
+  <line x1="80" y1="230" x2="118" y2="230" stroke="#333" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="80" y1="500" x2="118" y2="500" stroke="#333" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- Mobile app -->
+  <rect x="120" y="70" width="330" height="590" rx="10" fill="#dbe8fb" stroke="#6b93d6" stroke-width="1.5"/>
+  <text x="285" y="95" font-size="15" font-weight="bold" text-anchor="middle">Mobile App</text>
+  <text x="285" y="113" font-size="12" text-anchor="middle">React Native + Expo (iOS / Android)</text>
+
+  <g font-size="12" text-anchor="middle">
+    <rect x="140" y="128" width="290" height="160" rx="6" fill="#fff" stroke="#888"/>
+    <text x="285" y="148" font-weight="bold">Patient side</text>
+    <text x="285" y="170">Phone sign-in + onboarding (labs, HealthKit)</text>
+    <text x="285" y="190">Voice / chat interview</text>
+    <text x="285" y="210">Report + matched specialist</text>
+    <text x="285" y="230">Video visit</text>
+    <text x="285" y="250">Pharmacy checkout + delivery tracking</text>
+    <text x="285" y="270">Dose reminders, insurance, profile</text>
+
+    <rect x="140" y="300" width="290" height="130" rx="6" fill="#fff" stroke="#888"/>
+    <text x="285" y="320" font-weight="bold">On-device</text>
+    <text x="285" y="342">Speech-to-text: Whisper (whisper.rn) + Silero VAD</text>
+    <text x="285" y="362">Emergency red-flag check (lib/redFlags.ts)</text>
+    <text x="285" y="382">Apple Health readings (HealthKit, iOS)</text>
+    <text x="285" y="402">Local notifications for doses</text>
+    <text x="285" y="420" fill="#555">Offline interview if no server is set</text>
+
+    <rect x="140" y="442" width="290" height="120" rx="6" fill="#fff" stroke="#888"/>
+    <text x="285" y="462" font-weight="bold">Doctor side</text>
+    <text x="285" y="484">Profile setup (specialty, license, NPI)</text>
+    <text x="285" y="504">Patient queue + online presence</text>
+    <text x="285" y="524">Patient chart + report</text>
+    <text x="285" y="544">Video visit + prescribing</text>
+
+    <rect x="140" y="574" width="290" height="66" rx="6" fill="#fff" stroke="#888"/>
+    <text x="285" y="596" font-weight="bold">Emergency screen</text>
+    <text x="285" y="616">Shown instead of a visit when a red flag fires</text>
+  </g>
+
+  <!-- Server -->
+  <rect x="540" y="70" width="300" height="300" rx="10" fill="#fdeccc" stroke="#d9a441" stroke-width="1.5"/>
+  <text x="690" y="95" font-size="15" font-weight="bold" text-anchor="middle">Symptym Server</text>
+  <text x="690" y="113" font-size="12" text-anchor="middle">Node.js + Express + TypeScript (server/)</text>
+  <g font-size="12">
+    <rect x="560" y="128" width="260" height="128" rx="6" fill="#fff" stroke="#888"/>
+    <text x="572" y="150"><tspan font-weight="bold">POST /triage</tspan>  next interview turn,</text>
+    <text x="572" y="167">intake form, specialty routing, report</text>
+    <text x="572" y="191"><tspan font-weight="bold">POST /labs/analyze</tspan>  lab PDF/photo</text>
+    <text x="572" y="215"><tspan font-weight="bold">GET|POST /tts</tspan>  spoken replies</text>
+    <text x="572" y="239"><tspan font-weight="bold">GET /health</tspan></text>
+    <rect x="560" y="268" width="260" height="86" rx="6" fill="#fff" stroke="#888"/>
+    <text x="690" y="290" text-anchor="middle" font-weight="bold">Clinical knowledge (files)</text>
+    <text x="690" y="310" text-anchor="middle">25 triage protocols (src/protocols)</text>
+    <text x="690" y="328" text-anchor="middle">Interview prompt (src/prompts)</text>
+    <text x="690" y="346" text-anchor="middle">13 specialties for routing</text>
+  </g>
+
+  <!-- Supabase -->
+  <rect x="540" y="410" width="300" height="250" rx="10" fill="#d8f0dd" stroke="#4fa36a" stroke-width="1.5"/>
+  <text x="690" y="435" font-size="15" font-weight="bold" text-anchor="middle">Supabase</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="560" y="450" width="260" height="46" rx="6" fill="#fff" stroke="#888"/>
+    <text x="690" y="470" font-weight="bold">Auth</text>
+    <text x="690" y="487">phone number + one-time code</text>
+    <rect x="560" y="506" width="260" height="76" rx="6" fill="#fff" stroke="#888"/>
+    <text x="690" y="526" font-weight="bold">PostgreSQL + row-level security</text>
+    <text x="690" y="546">profiles, consults, doctors,</text>
+    <text x="690" y="564">visits, specialty queues</text>
+    <rect x="560" y="592" width="260" height="52" rx="6" fill="#fff" stroke="#888"/>
+    <text x="690" y="612" font-weight="bold">Realtime (private channels)</text>
+    <text x="690" y="630">call setup messages, doctor presence</text>
+  </g>
+
+  <!-- Third party -->
+  <rect x="920" y="70" width="250" height="300" rx="10" fill="#ece0f5" stroke="#9a73bd" stroke-width="1.5"/>
+  <text x="1045" y="95" font-size="15" font-weight="bold" text-anchor="middle">Third-Party APIs</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="940" y="120" width="210" height="96" rx="6" fill="#fff" stroke="#888"/>
+    <text x="1045" y="142" font-weight="bold">LLM API (Anthropic)</text>
+    <text x="1045" y="162">structured outputs (zod)</text>
+    <text x="1045" y="180">interview, report, lab reading</text>
+    <text x="1045" y="198">prompt caching</text>
+    <rect x="940" y="236" width="210" height="70" rx="6" fill="#fff" stroke="#888"/>
+    <text x="1045" y="258" font-weight="bold">ElevenLabs</text>
+    <text x="1045" y="278">text-to-speech (optional;</text>
+    <text x="1045" y="295">falls back to phone voice)</text>
+  </g>
+
+  <!-- WebRTC -->
+  <rect x="920" y="430" width="250" height="110" rx="10" fill="#fff" stroke="#c0504d" stroke-width="1.5" stroke-dasharray="0"/>
+  <text x="1045" y="455" font-size="15" font-weight="bold" text-anchor="middle">WebRTC video</text>
+  <g font-size="12" text-anchor="middle">
+    <text x="1045" y="477">react-native-webrtc, peer-to-peer</text>
+    <text x="1045" y="497">audio + video go phone to phone</text>
+    <text x="1045" y="517">public STUN servers for NAT</text>
+  </g>
+
+  <!-- Arrows -->
+  <g stroke="#333" stroke-width="1.5" fill="none" font-size="11">
+    <path d="M450 200 L540 200" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M820 165 L940 165" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M820 215 L940 265" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M450 520 L560 520" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M450 470 L560 470" marker-end="url(#a)"/>
+    <path d="M450 615 L560 615" marker-start="url(#a)" marker-end="url(#a)"/>
+    <path d="M450 390 H1045 V428" stroke="#c0504d" stroke-dasharray="6 4" marker-start="url(#a)" marker-end="url(#a)"/>
+  </g>
+  <g font-size="11" fill="#333">
+    <text x="495" y="192" text-anchor="middle">HTTPS JSON</text>
+    <text x="880" y="157" text-anchor="middle">prompt</text>
+    <text x="858" y="232" text-anchor="middle">text / MP3</text>
+    <text x="495" y="512" text-anchor="middle">sync</text>
+    <text x="495" y="462" text-anchor="middle">sign-in</text>
+    <text x="495" y="607" text-anchor="middle">signaling</text>
+    <text x="880" y="383" text-anchor="middle" fill="#c0504d">video visit media (patient phone to doctor phone)</text>
+  </g>
+
+  <!-- Not built -->
+  <rect x="120" y="685" width="1050" height="60" rx="8" fill="#fafafa" stroke="#aaa" stroke-dasharray="5 4"/>
+  <text x="140" y="707" font-size="12" font-weight="bold" fill="#777">Not built yet (demo data or missing)</text>
+  <text x="140" y="728" font-size="12" fill="#777">Pharmacy partner + payments (mock data)  ·  Insurance billing  ·  TURN relay for strict networks  ·  License verification for doctors  ·  HIPAA-ready hosting</text>
+</svg>
